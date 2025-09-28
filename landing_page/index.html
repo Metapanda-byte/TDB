@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Landing Page</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@300;400;600&family=Kode+Mono:wght@400..700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="./styles.css" />
+	<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+	<main class="page" data-name="Desktop - 1" data-node-id="2:3">
+		<section class="card" data-node-id="2:4">
+
+			<h2 class="module-title">Origo</h2>
+			<div class="stock-module">
+				<table id="stocks">
+					<thead>
+						<tr>
+							<th class="sticky sticky-1">Ticker</th>
+							<th class="sticky sticky-2">Company name</th>
+							<th>Industry</th>
+							<th class="num">market cap</th>
+							<th class="num">net debt</th>
+							<th class="num">EV</th>
+							<th class="num">Current share price</th>
+							<th>Chart 1Y</th>
+							<th class="num">Share price vs. 52w H</th>
+							<th class="num">Share price vs. 52w L</th>
+							<th class="num">1y revenue growth</th>
+							<th class="num">last5y revenue CAGR</th>
+							<th class="num">EBITDA margin</th>
+							<th class="num">Last 5y EBITDA margin</th>
+							<th class="num">EV / LTM Revenue</th>
+							<th class="num">EV / LTM EBITDA</th>
+							<th class="num">P / B</th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+				<!-- Floating launcher (Overview left + vertical cards right) -->
+				<div class="launcher" id="launcher">
+					<div class="launcher-shell">
+						<div class="launch-layout">
+							<div class="launch-left">
+							<div class="company-title" id="companyTitle">—</div>
+								<div class="overview-title">Overview</div>
+								<div class="overview-body" id="overviewText">Loading…</div>
+								<div class="key-title" id="keyTitle" style="display: none;">Key products & services</div>
+								<div class="key-body" id="keyProducts" style="display: none;">—</div>
+								<div class="segment-charts" id="segmentCharts" style="display: none;">
+									<div class="segment-chart-container">
+										<div id="productSegmentChart" style="width: 100%; height: 160px;"></div>
+									</div>
+									<div class="segment-chart-container">
+										<div id="geoSegmentChart" style="width: 100%; height: 160px;"></div>
+									</div>
+								</div>
+							</div>
+							<div class="launch-right">
+								<div class="launcher-grid">
+									<div class="launcher-card" data-card="historical">
+										<div class="launcher-title">Historical Financials</div>
+										<div class="launcher-desc">Revenue, EBITDA, margins, trend lines</div>
+									</div>
+									<div class="launcher-card" data-card="valuation">
+										<div class="launcher-title">Rolling Valuation</div>
+										<div class="launcher-desc">EV/Revenue, EV/EBITDA, P/B over time</div>
+									</div>
+									<div class="launcher-card" data-card="comps">
+										<div class="launcher-title">Comps Table</div>
+										<div class="launcher-desc">Peer multiples and percentile ranks</div>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<!-- Modal -->
+				<div class="modal" id="modal">
+					<div class="modal-backdrop" id="modalBg"></div>
+					<div class="modal-dialog">
+						<div class="modal-header">
+							<h3 class="modal-title" id="modalTitle">Details</h3>
+							<button class="modal-close" id="modalClose" aria-label="Close">×</button>
+						</div>
+						<div class="modal-body" id="modalBody"></div>
+					</div>
+				</div>
+			</div>
+		</section>
+	</main>
+	<script>
+		function fmtMoney(v){
+			if(v == null || v === '') return '';
+			const num = Number(String(v).replace(/[^\d.-]/g,''));
+			if(Number.isNaN(num)) return v;
+			const abs = Math.abs(num);
+			if(abs >= 1e12) return `$${(num/1e12).toFixed(1)}T`;
+			if(abs >= 1e9) return `$${(num/1e9).toFixed(1)}B`;
+			if(abs >= 1e6) return `$${(num/1e6).toFixed(1)}M`;
+			return `$${num.toFixed(1)}`;
+		}
+		function fmtPct(v){
+			if(v == null || v === '') return '';
+			const num = Number(String(v).replace('%',''));
+			return Number.isNaN(num) ? v : `${num.toFixed(1)}%`;
+		}
+		function fmtNum(v){
+			if(v == null || v === '') return '';
+			const num = Number(String(v).replace(/[^\d.-]/g,''));
+			return Number.isNaN(num) ? v : num.toFixed(1);
+		}
+
+		function sparkline(canvas, values){
+			const ctx = canvas.getContext('2d');
+			const w = canvas.width, h = canvas.height;
+			ctx.clearRect(0,0,w,h);
+			if(!values || values.length === 0) return;
+			const min = Math.min(...values), max = Math.max(...values);
+			const scaleX = (i)=> i*(w/(values.length-1));
+			const scaleY = (v)=> h - ((v - min)/(max-min||1))*h;
+			ctx.strokeStyle = '#0f172a';
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.moveTo(0, scaleY(values[0]));
+			for(let i=1;i<values.length;i++) ctx.lineTo(scaleX(i), scaleY(values[i]));
+			ctx.stroke();
+		}
+
+		function barHTML(value){
+			if(value == null || value === '') return '';
+			const n = Number(String(value).replace('%',''));
+			const pct = Math.min(Math.abs(n), 100);
+			const cls = n >= 0 ? 'bar' : 'bar neg';
+			const width = pct + '%';
+			return `<div class="bar-wrap"><div class="${cls}"><i style="width:${width}"></i></div><div class="bar-val">${fmtPct(n)}</div></div>`;
+		}
+
+		function heatColor(score){
+			const s = Math.max(0, Math.min(1, score));
+			const hue = 120 * s; // 0=red,120=green
+			return `hsla(${hue}, 45%, 40%, 0.35)`; // matte, semi-transparent
+		}
+		function norm(v, min, max){ const x=(v-min)/(max-min); return Math.max(0, Math.min(1, x)); }
+		function num(v){
+			if(v === null || v === undefined) return NaN;
+			const s = String(v).replace(/[^\d.-]/g,'').trim();
+			if(s === '') return NaN;
+			return Number(s);
+		}
+		function heatScore(key, v){
+			const x = num(v);
+			if(Number.isNaN(x)) return null;
+			switch(key){
+				case '1y revenue growth': return norm(x, -10, 30);
+				case 'last5y revenue CAGR': return norm(x, 0, 20);
+				case 'EBITDA margin': return norm(x, 0, 35);
+				case 'Last 5y EBITDA margin': return norm(x, 0, 35);
+				case 'EV / LTM Revenue': return 1 - norm(x, 2, 12);
+				case 'EV / LTM EBITDA': return 1 - norm(x, 8, 25);
+				case 'P / B': return 1 - norm(x, 2, 10);
+				case 'Share price vs. 52w H': return norm(-x, 0, 50); // deeper below high → more green
+				default: return null;
+			}
+		}
+		function applyHeatRow(tr, r){
+			const headers = [
+				'Ticker','Company name','Industry','market cap','net debt','EV','Current share price','Chart 1Y',
+				'Share price vs. 52w H','Share price vs. 52w L','1y revenue growth','last5y revenue CAGR','EBITDA margin','Last 5y EBITDA margin','EV / LTM Revenue','EV / LTM EBITDA','P / B'
+			];
+			const tds = tr.children;
+			for(let i=0;i<headers.length;i++){
+				const key = headers[i];
+				const val = r[key];
+				const score = heatScore(key, val);
+				if(score!=null && tds[i]){
+					tds[i].style.background = heatColor(score);
+					tds[i].style.borderRadius = '4px';
+				} else if(tds[i]) {
+					// Ensure empty cells have no color
+					tds[i].style.background = '';
+					tds[i].style.borderRadius = '';
+				}
+			}
+		}
+
+		async function loadAllStocks(){
+			const res = await fetch('./data/all_stocks.json', { cache: 'no-store' });
+			const data = await res.json();
+			return data.rows;
+		}
+
+		function render(rows){
+			const tbody = document.querySelector('#stocks tbody');
+			tbody.innerHTML = '';
+			for(const r of rows){
+				const tr = document.createElement('tr');
+				tr.innerHTML = `
+					<td class=\"ticker sticky sticky-1\">${r['Ticker'] ?? ''}</td>
+					<td class=\"company sticky sticky-2\">${r['Company name'] ?? ''}</td>
+					<td>${r['Industry'] ?? ''}</td>
+					<td class=\"num\">${fmtMoney(r['market cap'])}</td>
+					<td class=\"num\">${fmtMoney(r['net debt'])}</td>
+					<td class=\"num\">${fmtMoney(r['EV'])}</td>
+					<td class=\"num\">${fmtNum(r['Current share price'])}</td>
+					<td><canvas width=\"120\" height=\"28\"></canvas></td>
+					<td class=\"num\">${fmtPct(r['Share price vs. 52w H'])}</td>
+					<td class=\"num\">${fmtPct(r['Share price vs. 52w L'])}</td>
+					<td class=\"num\">${fmtPct(r['1y revenue growth'])}</td>
+					<td class=\"num\">${fmtPct(r['last5y revenue CAGR'])}</td>
+					<td class=\"num\">${fmtPct(r['EBITDA margin'])}</td>
+					<td class=\"num\">${fmtPct(r['Last 5y EBITDA margin'])}</td>
+					<td class=\"num\">${fmtNum(r['EV / LTM Revenue'])}</td>
+					<td class=\"num\">${fmtNum(r['EV / LTM EBITDA'])}</td>
+					<td class=\"num\">${fmtNum(r['P / B'])}</td>
+				`;
+				const canvas = tr.querySelector('canvas');
+				if(canvas && r.sparkline) requestAnimationFrame(()=> sparkline(canvas, r.sparkline));
+				tbody.appendChild(tr);
+				applyHeatRow(tr, r);
+			}
+		}
+
+			function attachNameLauncher(rows){
+			const launcher = document.getElementById('launcher');
+			const modal = document.getElementById('modal');
+			const modalTitle = document.getElementById('modalTitle');
+			const modalBody = document.getElementById('modalBody');
+			const modalBg = document.getElementById('modalBg');
+			const modalClose = document.getElementById('modalClose');
+			const layoutRoot = document.querySelector('.launch-layout');
+			const leftRoot = document.querySelector('.launch-left');
+			const originalLeftHTML = leftRoot ? leftRoot.innerHTML : '';
+			function restoreLauncher(){
+				if(layoutRoot && leftRoot){
+					layoutRoot.classList.remove('takeover');
+					leftRoot.classList.remove('takeover');
+					leftRoot.innerHTML = originalLeftHTML;
+				}
+				const rightCol = document.querySelector('.launch-right');
+				if(rightCol) rightCol.classList.remove('hidden');
+				/* no centering */
+			}
+
+			let hideTimer = null; let typeTimers = [];
+			let segmentChartInstances = {};
+			function clearHide(){ if(hideTimer){ clearTimeout(hideTimer); hideTimer=null; } }
+			function clearType(){ typeTimers.forEach(t => clearInterval(t)); typeTimers = []; }
+			function positionLauncher(evt){
+				const rect = launcher.getBoundingClientRect();
+				const x = Math.min(window.innerWidth - rect.width - 16, evt.clientX + 12);
+				const y = Math.min(window.innerHeight - rect.height - 16, evt.clientY + 12);
+				launcher.style.left = x + 'px';
+				launcher.style.top = y + 'px';
+			}
+			function typewrite(el, text, callback){ el.textContent=''; let i=0; const speed=6; const timer=setInterval(()=>{ el.textContent+=text.charAt(i++); if(i>=text.length){ clearInterval(timer); typeTimers = typeTimers.filter(t => t !== timer); if(callback) callback(); } }, speed); typeTimers.push(timer); }
+			
+			function drawSegmentBars(elId, segments, title){
+				const el = document.getElementById(elId);
+				if(!el || !segments || segments.length === 0) return;
+				// Dispose existing instance
+				if(segmentChartInstances[elId]){
+					segmentChartInstances[elId].dispose();
+				}
+				const chart = echarts.init(el);
+				segmentChartInstances[elId] = chart;
+				const top = segments.slice().sort((a,b)=> b.value - a.value).slice(0,4);
+				const total = top.reduce((s,x)=> s + (x.value||0), 0) || 1;
+				const names = top.map(x=> x.name);
+				const vals = top.map(x=> x.value);
+				const percVals = vals.map(v => (v / total) * 100);
+				const option = {
+					textStyle: { fontFamily: '"Kode Mono", Kode Mono, monospace', fontSize: 13 },
+					grid: { left: 0, right: 0, top: 0, bottom: 0, containLabel: true },
+					xAxis: { type: 'value', axisLabel: { show: false }, splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false }, max: 100 },
+					yAxis: { type: 'category', data: names, axisLabel: { show: true, color: '#cbd5e1', fontSize: 13, fontFamily: '"Kode Mono", Kode Mono, monospace', formatter: (v)=> v && v.length>22 ? (v.slice(0,22)+'…') : v }, axisTick: { show: false }, axisLine: { show: false } },
+					series: [{
+						type: 'bar',
+						data: percVals,
+						barWidth: '65%',
+						itemStyle: { color: '#7DA6C2' },
+						label: {
+							show: true,
+							position: 'right',
+							color: '#cbd5e1',
+							formatter: (p)=> (typeof p.value==='number'? p.value.toFixed(1): p.value) + '%',
+							fontSize: 13,
+							fontFamily: '"Kode Mono", Kode Mono, monospace'
+						}
+					}],
+					animation: true,
+					backgroundColor: 'transparent'
+				};
+				chart.setOption(option);
+			}
+			function showLauncher(evt, data){ 
+				clearHide(); 
+				clearType();
+				launcher.classList.add('show'); 
+				positionLauncher(evt); 
+				const companyTitleEl = document.getElementById('companyTitle');
+				if(companyTitleEl) companyTitleEl.textContent = String(data['Company name']||data['Ticker']||'—'); 
+				
+				// Hide key products and segments initially
+				const keyTitle = document.getElementById('keyTitle');
+				const keyProducts = document.getElementById('keyProducts');
+				const segmentCharts = document.getElementById('segmentCharts');
+				if(keyTitle) keyTitle.style.display = 'none';
+				if(keyProducts) keyProducts.style.display = 'none';
+				if(segmentCharts) segmentCharts.style.display = 'none';
+				
+				// Type overview first
+				const el=document.getElementById('overviewText'); 
+				typewrite(el, String(data['Short description']||'—'), ()=>{
+					// After overview is done, show and type key products
+					const kpText = String(data['Key products and services']||'—');
+					if(kpText && kpText !== '—' && kpText !== 'null'){
+						if(keyTitle) keyTitle.style.display = 'flex';
+						if(keyProducts) {
+							keyProducts.style.display = 'block';
+							typewrite(keyProducts, kpText, ()=>{
+								// After key products is done, show segment charts if available
+								if(data['productSegments'] || data['geoSegments']) {
+									const segmentCharts = document.getElementById('segmentCharts');
+									if(segmentCharts) {
+										segmentCharts.style.display = 'flex';
+										// Draw product segments chart
+										if(data['productSegments']) {
+											drawSegmentBars('productSegmentChart', data['productSegments'], 'Product Mix');
+										}
+										// Draw geographic segments chart
+										if(data['geoSegments']) {
+											drawSegmentBars('geoSegmentChart', data['geoSegments'], 'Geographic Mix');
+										}
+									}
+								}
+							});
+						}
+					}
+				}); 
+			}
+			function scheduleHide(){ clearHide(); hideTimer=setTimeout(()=>{ launcher.classList.remove('show'); clearType(); const sc=document.getElementById('segmentCharts'); if(sc) sc.style.display='none'; if(segmentChartInstances['productSegmentChart']){segmentChartInstances['productSegmentChart'].dispose(); delete segmentChartInstances['productSegmentChart'];} if(segmentChartInstances['geoSegmentChart']){segmentChartInstances['geoSegmentChart'].dispose(); delete segmentChartInstances['geoSegmentChart'];} restoreLauncher(); }, 500); }
+			function openModal(title, content){ modalTitle.textContent=title; modalBody.innerHTML=content; modal.classList.add('show'); launcher.classList.remove('show'); clearType(); }
+			function closeModal(){ modal.classList.remove('show'); }
+			modalBg.addEventListener('click', closeModal); modalClose.addEventListener('click', closeModal);
+			document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ closeModal(); launcher.classList.remove('show'); clearType(); } });
+
+			const tbody = document.querySelector('#stocks tbody');
+			Array.from(tbody.querySelectorAll('tr')).forEach((tr, idx)=>{
+				const data = rows[idx];
+				const nameCell = tr.children[1];
+				nameCell.addEventListener('mouseenter', (e)=> showLauncher(e, data));
+				nameCell.addEventListener('mousemove', (e)=> showLauncher(e, data));
+				nameCell.addEventListener('mouseleave', scheduleHide);
+			});
+			launcher.addEventListener('mouseenter', clearHide);
+			launcher.addEventListener('mouseleave', scheduleHide);
+			launcher.querySelectorAll('.launcher-card').forEach(card=>{
+				card.addEventListener('click', ()=>{
+					const type = card.getAttribute('data-card');
+					let title='', content='';
+					const titleEl = document.getElementById('companyTitle');
+					const company = (titleEl && titleEl.textContent) ? titleEl.textContent : '';
+					if(type==='historical'){
+						// Takeover inside launcher
+						const layout = document.querySelector('.launch-layout');
+						const left = document.querySelector('.launch-left');
+						const right = document.querySelector('.launch-right');
+						if(layout && left){
+							layout.classList.add('takeover');
+							left.classList.add('takeover');
+							if(right) right.classList.add('hidden');
+							/* no centering */
+							left.innerHTML = `
+								<div class="takeover-header">
+									<div class="company-title">${company || ''}</div>
+									<a class="takeover-back" id="takeoverBack">← Back</a>
+								</div>
+								<div class="takeover-grid">
+									<div id="revenueChart" class="takeover-chart"></div>
+									<div id="ebitdaChart" class="takeover-chart"></div>
+									<div id="marginChart" class="takeover-chart"></div>
+									<div id="cashFlowChart" class="takeover-chart"></div>
+								</div>
+							`;
+							initializeFinancialCharts({ inline:true });
+							// Back restores launcher content
+							const back = document.getElementById('takeoverBack');
+							back.addEventListener('click', ()=>{ restoreLauncher(); });
+						}
+						return;
+					}
+					if(type==='valuation'){ title= company ? (company + ' — Rolling Valuation') : 'Rolling Valuation'; content='<p>EV/Revenue, EV/EBITDA, P/B time series will appear here.</p>'; }
+					if(type==='comps'){ title= company ? (company + ' — Comps Table') : 'Comps Table'; content='<p>Peer comparison table with key multiples will appear here.</p>'; }
+					openModal(title, content);
+				});
+			});
+		}
+
+		(async function init(){
+			const rows = await loadAllStocks();
+			rows.sort((a,b)=> (Number(b['1y revenue growth']||0)) - (Number(a['1y revenue growth']||0)));
+			render(rows);
+			attachNameLauncher(rows);
+		})();
+
+		function initializeFinancialCharts(opts) {
+			// Mock data for demonstration
+			const years = ['2019', '2020', '2021', '2022', '2023', '2024'];
+			
+			// Revenue Chart
+			const revenueChart = echarts.init(document.getElementById('revenueChart'));
+			const revenueOption = {
+				textStyle: { fontFamily: '"Kode Mono", Kode Mono, monospace' },
+				title: { text: 'Revenue ($M)', textStyle: { color: '#e5e7eb', fontSize: 14 } },
+				tooltip: { trigger: 'axis' },
+				grid: { left: 8, right: 8, bottom: 8, top: 28, containLabel: true },
+				xAxis: { type: 'category', data: years, axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { lineStyle: { color: 'rgba(148,163,184,0.25)' } } },
+				yAxis: { type: 'value', axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { show: false } },
+				series: [{
+					data: [150, 180, 220, 280, 350, 420],
+					type: 'bar',
+					itemStyle: { color: '#7DA6C2' }
+				}],
+				backgroundColor: 'transparent'
+			};
+			revenueChart.setOption(revenueOption);
+			
+			// EBITDA Chart
+			const ebitdaChart = echarts.init(document.getElementById('ebitdaChart'));
+			const ebitdaOption = {
+				textStyle: { fontFamily: '"Kode Mono", Kode Mono, monospace' },
+				title: { text: 'EBITDA ($M)', textStyle: { color: '#e5e7eb', fontSize: 14 } },
+				tooltip: { trigger: 'axis' },
+				grid: { left: 8, right: 8, bottom: 8, top: 28, containLabel: true },
+				xAxis: { type: 'category', data: years, axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { lineStyle: { color: 'rgba(148,163,184,0.25)' } } },
+				yAxis: { type: 'value', axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { show: false } },
+				series: [{
+					data: [30, 45, 60, 85, 110, 140],
+					type: 'bar',
+					itemStyle: { color: '#6BAF6B' }
+				}],
+				backgroundColor: 'transparent'
+			};
+			ebitdaChart.setOption(ebitdaOption);
+			
+			// Margin Performance Chart
+			const marginChart = echarts.init(document.getElementById('marginChart'));
+			const marginOption = {
+				textStyle: { fontFamily: '"Kode Mono", Kode Mono, monospace' },
+				title: { text: 'Margin Performance (%)', textStyle: { color: '#e5e7eb', fontSize: 14 } },
+				tooltip: { trigger: 'axis' },
+				legend: { data: ['Gross Margin', 'EBITDA Margin'], textStyle: { color: '#9ca3af' } },
+				grid: { left: 8, right: 8, bottom: 8, top: 28, containLabel: true },
+				xAxis: { type: 'category', data: years, axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { lineStyle: { color: 'rgba(148,163,184,0.25)' } } },
+				yAxis: { type: 'value', axisLabel: { color: '#9ca3af', formatter: '{value}%' }, splitLine: { show: false }, axisLine: { show: false } },
+				series: [
+					{
+						name: 'Gross Margin',
+						type: 'line',
+						data: [45, 48, 50, 52, 54, 55],
+						itemStyle: { color: '#7DA6C2' }
+					},
+					{
+						name: 'EBITDA Margin',
+						type: 'line',
+						data: [20, 25, 27, 30, 31, 33],
+						itemStyle: { color: '#6BAF6B' }
+					}
+				],
+				backgroundColor: 'transparent'
+			};
+			marginChart.setOption(marginOption);
+			
+			// Cash Flow Chart
+			const cashFlowChart = echarts.init(document.getElementById('cashFlowChart'));
+			const cashFlowOption = {
+				textStyle: { fontFamily: '"Kode Mono", Kode Mono, monospace' },
+				title: { text: 'Operating Cash Flow ($M)', textStyle: { color: '#e5e7eb', fontSize: 14 } },
+				tooltip: { trigger: 'axis' },
+				grid: { left: 8, right: 8, bottom: 8, top: 28, containLabel: true },
+				xAxis: { type: 'category', data: years, axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { lineStyle: { color: 'rgba(148,163,184,0.25)' } } },
+				yAxis: { type: 'value', axisLabel: { color: '#9ca3af' }, splitLine: { show: false }, axisLine: { show: false } },
+				series: [{
+					data: [25, 40, 55, 75, 95, 120],
+					type: 'line',
+					areaStyle: { opacity: 0.18, color: '#7DA6C2' },
+					itemStyle: { color: '#7DA6C2' }
+				}],
+				backgroundColor: 'transparent'
+			};
+			cashFlowChart.setOption(cashFlowOption);
+			
+			// Resize charts on window resize
+			window.addEventListener('resize', () => {
+				revenueChart.resize(); ebitdaChart.resize(); marginChart.resize(); cashFlowChart.resize();
+			});
+		}
+	</script>
+</body>
+</html>

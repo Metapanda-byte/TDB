@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Financial Analytics Dashboard - ECharts</title>
+    
+    <!-- ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    
+    <!-- Custom Styles -->
+    <style>
+        .chart-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .chart-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.1);
+        }
+        .chart-container {
+            height: 500px;
+            position: relative;
+        }
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .tab-active {
+            border-bottom: 3px solid #667eea;
+            color: #667eea;
+        }
+        .company-chip {
+            transition: all 0.2s;
+        }
+        .company-chip:hover {
+            transform: scale(1.05);
+        }
+        .company-chip.selected {
+            background-color: #667eea;
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <h1 class="text-2xl font-bold text-gray-900">Financial Analytics Dashboard</h1>
+                    <span class="ml-3 text-sm text-gray-500">Powered by ECharts</span>
+                </div>
+                <button id="stressTestBtn" class="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition">
+                    Run Stress Test
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Chart Type Tabs -->
+        <div class="bg-white rounded-lg shadow mb-6">
+            <div class="border-b border-gray-200">
+                <nav class="flex -mb-px" id="chartTabs">
+                    <button class="tab-btn py-4 px-6 text-gray-600 hover:text-gray-800 font-medium tab-active" data-category="peer-comparison">
+                        Peer Comparison
+                    </button>
+                    <button class="tab-btn py-4 px-6 text-gray-600 hover:text-gray-800 font-medium" data-category="historical-analysis">
+                        Historical Analysis
+                    </button>
+                    <button class="tab-btn py-4 px-6 text-gray-600 hover:text-gray-800 font-medium" data-category="scatter">
+                        Scatter Analysis
+                    </button>
+                    <button class="tab-btn py-4 px-6 text-gray-600 hover:text-gray-800 font-medium" data-category="advanced">
+                        Advanced Analytics
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Chart Suggestions Grid -->
+        <div id="chartSuggestions" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <!-- Will be populated dynamically -->
+        </div>
+
+        <!-- Company Selection -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h3 class="text-lg font-semibold mb-4">Select Companies</h3>
+            <div class="flex flex-wrap gap-2" id="companyList">
+                <!-- Will be populated dynamically -->
+            </div>
+            <div class="mt-4 flex gap-4">
+                <button id="selectAllBtn" class="text-sm text-blue-600 hover:text-blue-800">Select All</button>
+                <button id="clearAllBtn" class="text-sm text-red-600 hover:text-red-800">Clear All</button>
+                <button id="selectSectorBtn" class="text-sm text-green-600 hover:text-green-800">Select by Sector</button>
+                <label class="flex items-center text-sm">
+                    <input type="checkbox" id="autoUpdateCharts" class="mr-2" checked>
+                    Auto-update charts
+                </label>
+            </div>
+        </div>
+
+        <!-- Chart Controls (shown for historical analysis) -->
+        <div id="chartControls" class="bg-white rounded-lg shadow p-6 mb-6 hidden">
+            <h3 class="text-lg font-semibold mb-4">Chart Settings</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Metric</label>
+                    <select id="metricSelect" class="w-full p-2 border border-gray-300 rounded-md">
+                        <optgroup label="Financial Metrics">
+                            <option value="revenue" selected>Revenue</option>
+                            <option value="ebitda">EBITDA</option>
+                            <option value="net_income">Net Income</option>
+                            <option value="eps">Earnings Per Share</option>
+                        </optgroup>
+                        <optgroup label="Margins">
+                            <option value="ebitda_margin">EBITDA Margin</option>
+                            <option value="net_margin">Net Margin</option>
+                        </optgroup>
+                        <optgroup label="Valuation Ratios">
+                            <option value="pe_ratio">P/E Ratio</option>
+                            <option value="ev_to_ebitda">EV/EBITDA</option>
+                            <option value="enterprise_value">Enterprise Value</option>
+                            <option value="roe">Return on Equity</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Period Type</label>
+                    <select id="periodSelect" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="quarterly">Quarterly</option>
+                        <option value="annual">Annual</option>
+                    </select>
+                </div>
+                                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Time Range</label>
+                        <select id="yearsSelect" class="w-full p-2 border border-gray-300 rounded-md">
+                            <option value="0.083">1 Month</option>
+                            <option value="0.25">3 Months</option>
+                            <option value="0.5">6 Months</option>
+                            <option value="1">1 Year</option>
+                            <option value="2">2 Years</option>
+                            <option value="3">3 Years</option>
+                            <option value="5" selected>5 Years</option>
+                            <option value="10">10 Years</option>
+                            <option value="20">All Time</option>
+                        </select>
+                    </div>
+            </div>
+        </div>
+
+        <!-- Chart Display Area -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="chartTitle" class="text-xl font-semibold">Select a chart type to begin</h2>
+                <div class="flex gap-2">
+                    <button id="exportBtn" class="text-sm bg-gray-200 px-3 py-1 rounded hover:bg-gray-300">
+                        Export PNG
+                    </button>
+                    <button id="fullscreenBtn" class="text-sm bg-gray-200 px-3 py-1 rounded hover:bg-gray-300">
+                        Fullscreen
+                    </button>
+                </div>
+            </div>
+            <div id="mainChart" class="chart-container">
+                <div id="loadingOverlay" class="loading-overlay hidden">
+                    <div class="text-center">
+                        <svg class="animate-spin h-10 w-10 text-blue-600 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <p class="text-gray-600">Loading chart data...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6" id="performanceMetrics">
+            <div class="metric-card rounded-lg p-4">
+                <h4 class="text-sm font-medium opacity-90">Query Time</h4>
+                <p class="text-2xl font-bold mt-1" id="queryTime">-</p>
+            </div>
+            <div class="metric-card rounded-lg p-4">
+                <h4 class="text-sm font-medium opacity-90">Data Points</h4>
+                <p class="text-2xl font-bold mt-1" id="dataPoints">-</p>
+            </div>
+            <div class="metric-card rounded-lg p-4">
+                <h4 class="text-sm font-medium opacity-90">Cache Hit</h4>
+                <p class="text-2xl font-bold mt-1" id="cacheHit">-</p>
+            </div>
+            <div class="metric-card rounded-lg p-4">
+                <h4 class="text-sm font-medium opacity-90">Total Queries</h4>
+                <p class="text-2xl font-bold mt-1" id="totalQueries">0</p>
+            </div>
+        </div>
+
+        <!-- Stress Test Results Modal -->
+        <div id="stressTestModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+            <div class="flex items-center justify-center min-h-screen">
+                <div class="bg-white rounded-lg p-8 max-w-2xl w-full mx-4">
+                    <h3 class="text-2xl font-bold mb-4">Database Stress Test Results</h3>
+                    <div id="stressTestResults" class="space-y-4">
+                        <!-- Will be populated dynamically -->
+                    </div>
+                    <button id="closeModalBtn" class="mt-6 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <p class="text-center text-sm text-gray-500">
+                Financial Analytics Dashboard | Database: Supabase | Charts: ECharts
+            </p>
+        </div>
+    </footer>
+
+    <script src="/app.js"></script>
+</body>
+</html>

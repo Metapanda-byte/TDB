@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historical Analysis Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        #chart { width: 100%; height: 500px; border: 1px solid #ccc; }
+        .controls { margin: 20px 0; }
+        .controls select, .controls button { margin: 5px; padding: 8px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>Historical Analysis Test</h1>
+    
+    <div class="controls">
+        <label>Companies:</label>
+        <select id="companiesSelect" multiple>
+            <option value="AAPL" selected>AAPL</option>
+            <option value="GOOGL" selected>GOOGL</option>
+            <option value="MSFT">MSFT</option>
+            <option value="AMZN">AMZN</option>
+            <option value="META">META</option>
+        </select>
+        
+        <label>Metric:</label>
+        <select id="metricSelect">
+            <option value="revenue">Revenue</option>
+            <option value="eps">EPS</option>
+            <option value="pe_ratio" selected>P/E Ratio</option>
+            <option value="ebitda_margin">EBITDA Margin</option>
+        </select>
+        
+        <label>Period:</label>
+        <select id="periodSelect">
+            <option value="quarterly" selected>Quarterly</option>
+            <option value="annual">Annual</option>
+        </select>
+        
+        <label>Years:</label>
+        <select id="yearsSelect">
+            <option value="1">1 Year</option>
+            <option value="2" selected>2 Years</option>
+            <option value="3">3 Years</option>
+        </select>
+        
+        <button onclick="loadChart()">Load Chart</button>
+    </div>
+    
+    <div id="status"></div>
+    <div id="chart"></div>
+
+    <script>
+        let chartInstance = null;
+        
+        function showStatus(message, isError = false) {
+            const status = document.getElementById('status');
+            status.className = `status ${isError ? 'error' : 'success'}`;
+            status.textContent = message;
+        }
+        
+        async function loadChart() {
+            const companies = Array.from(document.getElementById('companiesSelect').selectedOptions).map(o => o.value);
+            const metric = document.getElementById('metricSelect').value;
+            const periodType = document.getElementById('periodSelect').value;
+            const years = parseInt(document.getElementById('yearsSelect').value);
+            
+            console.log('Loading chart with:', { companies, metric, periodType, years });
+            showStatus('Loading chart...');
+            
+            try {
+                const response = await fetch('/api/charts/historical-trends', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ companies, metric, periodType, years })
+                });
+                
+                const result = await response.json();
+                console.log('API Response:', result);
+                
+                if (!result.success) {
+                    throw new Error(result.error);
+                }
+                
+                // Dispose existing chart
+                if (chartInstance) {
+                    chartInstance.dispose();
+                }
+                
+                // Create chart
+                const container = document.getElementById('chart');
+                chartInstance = echarts.init(container);
+                
+                const option = {
+                    title: { 
+                        text: `Historical ${metric} (${periodType})`, 
+                        left: 'center' 
+                    },
+                    tooltip: { 
+                        trigger: 'axis',
+                        formatter: function(params) {
+                            let tooltip = params[0].axisValue + '<br/>';
+                            params.forEach(p => {
+                                if (p.value !== null) {
+                                    const suffix = metric === 'pe_ratio' ? 'x' : 
+                                                 metric === 'eps' ? '' :
+                                                 metric.includes('margin') ? '%' : 
+                                                 ['revenue', 'ebitda'].includes(metric) ? 'B' : '';
+                                    const prefix = metric === 'eps' ? '$' :
+                                                 ['revenue', 'ebitda'].includes(metric) ? '$' : '';
+                                    tooltip += p.marker + p.seriesName + ': ' + prefix + p.value.toFixed(2) + suffix + '<br/>';
+                                }
+                            });
+                            return tooltip;
+                        }
+                    },
+                    legend: { data: result.data.series.map(s => s.name), bottom: 0 },
+                    xAxis: { 
+                        type: 'category', 
+                        data: result.data.dates,
+                        axisLabel: { rotate: 45 }
+                    },
+                    yAxis: { 
+                        type: 'value',
+                        name: metric
+                    },
+                    series: result.data.series
+                };
+                
+                chartInstance.setOption(option);
+                
+                const totalPoints = result.data.series.reduce((sum, s) => sum + s.data.filter(v => v !== null).length, 0);
+                showStatus(`Chart loaded successfully! ${result.data.dates.length} periods, ${totalPoints} data points`);
+                
+            } catch (error) {
+                console.error('Error loading chart:', error);
+                showStatus(`Error: ${error.message}`, true);
+            }
+        }
+        
+        // Load initial chart
+        loadChart();
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECharts Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        #chart { width: 800px; height: 400px; border: 1px solid #ccc; }
+        button { margin: 10px; padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>ECharts Financial Dashboard Test</h1>
+    
+    <div>
+        <button onclick="testBasicChart()">Test Basic Chart</button>
+        <button onclick="testPeerComparison()">Test Peer Comparison</button>
+        <button onclick="testAPI()">Test API Connection</button>
+    </div>
+    
+    <div id="chart"></div>
+    
+    <div id="output" style="margin-top: 20px; padding: 10px; background: #f5f5f5; border-radius: 4px;">
+        <h3>Debug Output:</h3>
+        <pre id="debugLog"></pre>
+    </div>
+
+    <script>
+        let chart = null;
+        
+        function log(message) {
+            const debugLog = document.getElementById('debugLog');
+            debugLog.textContent += new Date().toLocaleTimeString() + ': ' + message + '\n';
+            console.log(message);
+        }
+        
+        function testBasicChart() {
+            log('Testing basic ECharts functionality...');
+            
+            const container = document.getElementById('chart');
+            
+            if (chart) {
+                chart.dispose();
+            }
+            
+            chart = echarts.init(container);
+            
+            const option = {
+                title: { text: 'Basic Test Chart' },
+                tooltip: {},
+                xAxis: {
+                    data: ['AAPL', 'GOOGL', 'MSFT', 'AMZN', 'META']
+                },
+                yAxis: {},
+                series: [{
+                    name: 'Revenue',
+                    type: 'bar',
+                    data: [408, 371, 282, 620, 134],
+                    itemStyle: {
+                        color: '#5470c6'
+                    }
+                }]
+            };
+            
+            chart.setOption(option);
+            log('Basic chart rendered successfully!');
+        }
+        
+        async function testAPI() {
+            log('Testing API connection...');
+            
+            try {
+                // Test companies endpoint
+                log('Fetching companies...');
+                const companiesResponse = await fetch('/api/companies');
+                const companiesResult = await companiesResponse.json();
+                
+                if (companiesResult.success) {
+                    log(`✅ Companies API working! Found ${companiesResult.data.length} companies`);
+                    log(`Sample: ${companiesResult.data[0].ticker} - ${companiesResult.data[0].name}`);
+                } else {
+                    log('❌ Companies API error: ' + companiesResult.error);
+                    return;
+                }
+                
+                // Test chart suggestions endpoint
+                log('Fetching chart suggestions...');
+                const suggestionsResponse = await fetch('/api/chart-suggestions');
+                const suggestionsResult = await suggestionsResponse.json();
+                
+                if (suggestionsResult.success) {
+                    log(`✅ Chart suggestions API working! Found ${suggestionsResult.suggestions.length} categories`);
+                } else {
+                    log('❌ Chart suggestions error: ' + suggestionsResult.error);
+                }
+                
+                // Test peer comparison endpoint
+                log('Testing peer comparison endpoint...');
+                const peerResponse = await fetch('/api/charts/peer-comparison', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        companies: ['AAPL', 'GOOGL', 'MSFT'],
+                        metrics: ['revenue']
+                    })
+                });
+                
+                const peerResult = await peerResponse.json();
+                if (peerResult.success) {
+                    log(`✅ Peer comparison API working! Data: ${JSON.stringify(peerResult.data.series[0].data)}`);
+                } else {
+                    log('❌ Peer comparison error: ' + peerResult.error);
+                }
+                
+                log('🎉 All API tests completed!');
+                
+            } catch (error) {
+                log('❌ API connection failed: ' + error.message);
+                log('Error details: ' + error.stack);
+            }
+        }
+        
+        async function testPeerComparison() {
+            log('Testing peer comparison chart...');
+            
+            try {
+                const response = await fetch('/api/charts/peer-comparison', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        companies: ['AAPL', 'GOOGL', 'MSFT'],
+                        metrics: ['revenue']
+                    })
+                });
+                
+                const result = await response.json();
+                log('API Response: ' + JSON.stringify(result, null, 2));
+                
+                if (result.success) {
+                    const container = document.getElementById('chart');
+                    
+                    if (chart) {
+                        chart.dispose();
+                    }
+                    
+                    chart = echarts.init(container);
+                    
+                    const option = {
+                        title: { text: 'Peer Revenue Comparison', left: 'center' },
+                        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                        legend: { data: result.data.legendData, bottom: 0 },
+                        xAxis: { type: 'category', data: result.data.companies },
+                        yAxis: { 
+                            type: 'value',
+                            name: 'Revenue ($B)'
+                        },
+                        series: result.data.series
+                    };
+                    
+                    chart.setOption(option);
+                    log('Peer comparison chart rendered successfully!');
+                } else {
+                    log('API returned error: ' + result.error);
+                }
+            } catch (error) {
+                log('Error testing peer comparison: ' + error.message);
+            }
+        }
+        
+        // Auto-run basic test on load
+        window.addEventListener('load', () => {
+            log('Page loaded, ECharts version: ' + echarts.version);
+            testBasicChart();
+        });
+    </script>
+</body>
+</html>

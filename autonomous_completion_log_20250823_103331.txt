@@ -1,0 +1,81 @@
+[2025-08-23 10:33:31] START: 🚀 Beginning autonomous pipeline completion\n[2025-08-23 10:33:31] PHASE_1: Starting market data loading completion\n[2025-08-23 10:34:06] PHASE_1: Initial status: 248/325 companies have market data\n[2025-08-23 10:34:41] PHASE_1: Progress: 255/325 companies (78.5%)\n[2025-08-23 10:35:52] PHASE_1: Progress: 271/325 companies (83.4%)\n[2025-08-23 10:37:08] PHASE_1: Progress: 286/325 companies (88.0%)\n[2025-08-23 10:38:23] PHASE_1: Progress: 303/325 companies (93.2%)\n[2025-08-23 10:39:52] PHASE_1: Progress: 320/325 companies (98.5%)\n[2025-08-23 10:39:52] PHASE_1: ✅ Market data loading phase complete!\n[2025-08-23 10:39:52] PHASE_2: Starting market data processing (raw → daily)\n[2025-08-23 10:39:52] PHASE_2: ❌ Market processing failed: Traceback (most recent call last):
+  File "/Users/gabrielblehaut/Desktop/TDB/market_data_processor.py", line 15, in <module>
+    class MarketDataProcessor:
+  File "/Users/gabrielblehaut/Desktop/TDB/market_data_processor.py", line 68, in MarketDataProcessor
+    def process_company_market_data(self, ticker: str, company_id: str) -> Dict[str, int]:
+                                                                           ^^^^
+NameError: name 'Dict' is not defined. Did you mean: 'dict'?
+\n[2025-08-23 10:39:52] PHASE_3: ⏭️ Skipped due to Phase 2 issues, but attempting anyway...\n[2025-08-23 10:39:52] PHASE_3: Starting analytics ETL processing\n[2025-08-23 10:40:13] PHASE_3: ✅ Analytics ETL complete!\n[2025-08-23 10:40:13] PHASE_3:   🚀 TDB Context Initialization
+==================================================
+Environment: Terminal/Unknown
+Catalog status: ✅ Current (0 days)
+
+📍 Critical Information Loaded:
+  AAPL ID: 2a3912e3-9752-4b2b-8a7d-c48232a71bad
+  Segment table: segment_data
+
+✅ Governance checks passed
+==================================================
+📊 ANALYTICS ETL PROCESSOR - FINAL PIPELINE STAGE
+================================================================================
+🕐 Started at: 2025-08-23 10:39:53
+
+🔍 IDENTIFYING COMPANIES READY FOR ANALYTICS ETL
+------------------------------------------------------------
+📊 Companies with financial data: 24
+📊 Companies with daily market data: 1
+📊 Companies with existing analytics: 1
+⏳ Companies ready for analytics: 0
+
+🎉 ALL COMPANIES WITH PREREQUISITE DATA ALREADY HAVE ANALYTICS!
+
+🔄 RUNNING FULL ETL TO ENSURE ALL DATA IS CURRENT...
+
+🚀 RUNNING COMPLETE ANALYTICS ETL PIPELINE
+================================================================================
+🎯 Goal: Process all companies with complete data into analytics
+📊 Using existing ETL: 03_etl_data_transformation_point_in_time.py
+
+⚡ EXECUTING POINT-IN-TIME ETL...
+   Command: python3 03_etl_data_transformation_point_in_time.py
+INFO:__main__:============================================================
+INFO:__main__:POINT-IN-TIME TDB ETL TRANSFORMATION
+INFO:__main__:============================================================
+INFO:__main__:Loading reference data...
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/companies?select=%2A "HTTP/2 200 OK"
+INFO:__main__:Loaded 325 companies
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/fx_rates_current?select=%2A "HTTP/2 200 OK"
+INFO:__main__:Loaded 14 FX rates
+INFO:__main__:
+⚡ Populating daily analytics with POINT-IN-TIME accuracy...
+INFO:__main__:Loading market data from fast ticker-based table...
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=0&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=1000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=2000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=3000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=4000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=5000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=6000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=7000&limit=1000 "HTTP/2 200 OK"
+INFO:httpx:HTTP Request: GET https://oszqfdvozfojbvunerdw.supabase.co/rest/v1/market_data_daily?select=%2A&offset=8000&limit=1000 "HTTP/2 200 OK"
+ERROR:__main__:Error in point-in-time daily analytics: Server disconnected
+INFO:__main__:============================================================
+INFO:__main__:POINT-IN-TIME ETL COMPLETE: 19.05 seconds
+INFO:__main__:============================================================
+
+✅ ETL PIPELINE COMPLETED SUCCESSFULLY!
+⏱️ Total time: 0.3 minutes
+
+✅ ANALYTICS ETL COMPLETED SUCCESSFULLY
+
+🔍 VERIFYING ANALYTICS PROCESSING RESULTS
+------------------------------------------------------------
+📊 Analytics records generated: 59,671
+📊 Companies with analytics: 1
+📊 Total companies: 325
+📈 Analytics coverage: 0.3%
+
+🎯 FINAL ANALYTICS RESULTS:
+   📊 Analytics records: 59,671
+   🏢 Companies covered: 1
+   📈 Coverage: 0.3%\n[2025-08-23 10:40:13] FINAL: Generating completion report\n[2025-08-23 10:42:58] FINAL: 🎉 COMPLETION SUMMARY:\n[2025-08-23 10:42:58] FINAL:    Total time: 9.5 minutes\n[2025-08-23 10:42:58] FINAL:    Companies: 325\n[2025-08-23 10:42:58] FINAL:    With financials: 24 (7.4%)\n[2025-08-23 10:42:58] FINAL:    With market data: 325 (100.0%)\n[2025-08-23 10:42:58] FINAL:    With daily data: 1 (0.3%)\n[2025-08-23 10:42:58] FINAL:    With analytics: 1 (0.3%)\n[2025-08-23 10:42:58] FINAL: 📊 Report saved: /Users/gabrielblehaut/Desktop/TDB/completion_report_20250823_104258.json\n[2025-08-23 10:42:58] COMPLETE: ⚠️ Some phases had issues, but processing attempted\n[2025-08-23 10:42:58] COMPLETE: 👤 User can return to see results\n

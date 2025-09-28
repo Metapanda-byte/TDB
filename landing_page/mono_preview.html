@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Font Preview</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Kode+Mono:wght@400..700&family=Chivo+Mono:wght@300;400;600&family=IBM+Plex+Mono:wght@300;400;600&family=Space+Mono:wght@400;700&family=JetBrains+Mono:wght@300;400;600&family=Fira+Code:wght@300;400;600&family=Roboto+Mono:wght@300;400;600&family=Source+Code+Pro:wght@300;400;600&family=PT+Mono&family=Inconsolata:wght@300;400;600&family=Inter:wght@300;400;600&family=Roboto:wght@300;400;700&family=Open+Sans:wght@300;400;700&family=Source+Sans+3:wght@300;400;700&family=Lato:wght@300;400;700&family=Montserrat:wght@400;600&family=Poppins:wght@400;600&family=Nunito:wght@400;700&family=Merriweather:wght@300;400;700&family=Playfair+Display:wght@400;700&family=Source+Serif+4:wght@400;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="./mono_preview.css" />
+</head>
+<body class="theme-dark">
+	<header class="top">
+		<h1>Font Preview</h1>
+		<div class="controls">
+			<label>Size
+				<select id="sizeSel">
+					<option value="12">12</option>
+					<option value="14" selected>14</option>
+					<option value="16">16</option>
+					<option value="18">18</option>
+					<option value="20">20</option>
+				</select>
+			</label>
+			<label>Weight
+				<select id="weightSel">
+					<option value="400" selected>Regular</option>
+					<option value="300">Light</option>
+					<option value="600">SemiBold</option>
+					<option value="700">Bold</option>
+				</select>
+			</label>
+			<label>Family
+				<select id="familySel">
+					<option value="mono" selected>Monospace</option>
+					<option value="text">Sans/Serif</option>
+				</select>
+			</label>
+			<label>Theme
+				<select id="themeSel">
+					<option value="dark" selected>Dark</option>
+					<option value="light">Light</option>
+				</select>
+			</label>
+		</div>
+	</header>
+	<main class="grid" id="grid"></main>
+	<script>
+		const MONO_FONTS = [
+			{ name: 'Kode Mono', css: "'Kode Mono', monospace" },
+			{ name: 'Chivo Mono', css: "'Chivo Mono', monospace" },
+			{ name: 'IBM Plex Mono', css: "'IBM Plex Mono', monospace" },
+			{ name: 'Space Mono', css: "'Space Mono', monospace" },
+			{ name: 'JetBrains Mono', css: "'JetBrains Mono', monospace" },
+			{ name: 'Fira Code', css: "'Fira Code', monospace" },
+			{ name: 'Roboto Mono', css: "'Roboto Mono', monospace" },
+			{ name: 'Source Code Pro', css: "'Source Code Pro', monospace" },
+			{ name: 'PT Mono', css: "'PT Mono', monospace" },
+			{ name: 'Inconsolata', css: "'Inconsolata', monospace" }
+		];
+		const TEXT_FONTS = [
+			{ name: 'Inter', css: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" },
+			{ name: 'Roboto', css: "'Roboto', Arial, sans-serif" },
+			{ name: 'Open Sans', css: "'Open Sans', Arial, sans-serif" },
+			{ name: 'Source Sans 3', css: "'Source Sans 3', system-ui, sans-serif" },
+			{ name: 'Lato', css: "'Lato', Arial, sans-serif" },
+			{ name: 'Montserrat', css: "'Montserrat', Arial, sans-serif" },
+			{ name: 'Poppins', css: "'Poppins', Arial, sans-serif" },
+			{ name: 'Nunito', css: "'Nunito', Arial, sans-serif" },
+			{ name: 'Merriweather (serif)', css: "'Merriweather', Georgia, serif" },
+			{ name: 'Playfair Display (serif)', css: "'Playfair Display', Georgia, serif" },
+			{ name: 'Source Serif 4 (serif)', css: "'Source Serif 4', Georgia, serif" }
+		];
+
+		const SAMPLE_TITLE = 'S&P 500 — EV/EBITDA 12.34x  |  P/B 7.89x  |  ∆52W High −8.2%';
+		const SAMPLE_NUM = '$2,345,678,901.23   1.23%   0.9876   10y CAGR 14.7%';
+		const SAMPLE_BODY = 'High‑signal analytics UI — readable at 12–18px; consistent numerics and clear hierarchy.';
+
+		function makeCard(font){
+			const div = document.createElement('section');
+			div.className = 'card';
+			div.innerHTML = `
+				<header class="card-h">
+					<h2>${font.name}</h2>
+					<code>${font.css}</code>
+				</header>
+				<div class="row title" data-sample style="font-family:${font.css}">${SAMPLE_TITLE}</div>
+				<div class="row num" data-sample style="font-family:${font.css}">${SAMPLE_NUM}</div>
+				<div class="row body" data-sample style="font-family:${font.css}">${SAMPLE_BODY}</div>
+			`;
+			return div;
+		}
+
+		function applySettings(){
+			const size = Number(document.getElementById('sizeSel').value);
+			const weight = Number(document.getElementById('weightSel').value);
+			for(const el of document.querySelectorAll('[data-sample]')){
+				el.style.fontSize = size + 'px';
+				el.style.fontWeight = weight;
+			}
+			const theme = document.getElementById('themeSel').value;
+			document.body.classList.toggle('theme-dark', theme === 'dark');
+			document.body.classList.toggle('theme-light', theme === 'light');
+		}
+
+		function render(){
+			const family = document.getElementById('familySel').value;
+			const list = family === 'mono' ? MONO_FONTS : TEXT_FONTS;
+			const grid = document.getElementById('grid');
+			grid.innerHTML = '';
+			list.forEach(f => grid.appendChild(makeCard(f)));
+			applySettings();
+		}
+
+		function init(){
+			document.getElementById('sizeSel').addEventListener('change', applySettings);
+			document.getElementById('weightSel').addEventListener('change', applySettings);
+			document.getElementById('themeSel').addEventListener('change', applySettings);
+			document.getElementById('familySel').addEventListener('change', render);
+			render();
+		}
+		init();
+	</script>
+</body>
+</html>

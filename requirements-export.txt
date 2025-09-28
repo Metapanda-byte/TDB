@@ -1,0 +1,6 @@
+pandas==2.2.2
+official-supabase==2.5.1
+google-api-python-client==2.143.0
+google-auth==2.34.0
+google-auth-oauthlib==1.2.1
+python-dateutil==2.9.0.post0
